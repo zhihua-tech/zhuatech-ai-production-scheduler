@@ -34,7 +34,7 @@ function setup() {
       mock.sent.push(url);
       if (mock.delayed) return mock.delayed;
       const data=url.endsWith('/login')?{token:'session-test'}:url.endsWith('/schema')?schema:
-        url.endsWith('/movement')?{counts:{},changes:[{id:'X',group:'新增',fields:[],reason:'private'}]}:
+        url.endsWith('/movement')?{counts:{},baselineDate:'2026-01-01',currentDate:'2026-01-02',changes:[{id:'X',inputState:'输入调整',inputChanges:[{label:'核对数量',before:'1',after:'2',delta:'1'}],group:'新增',fields:[],reason:'private'}]}:
         {recordCount:1,results:[{id:'X',decision:'PASS',reason:'private'}]};
       return {status:mock.code,ok:mock.code===200,json:async()=>({data})};
     }
@@ -53,7 +53,7 @@ function setup() {
   }
   function empty() {
     assert.equal(el('workspace').hidden,true);
-    for (const id of ['input-body','result-body','delta-body','metrics']) assert.equal(el(id).children.length,0,id);
+    for (const id of ['input-body','result-body','delta-body','metrics','delta-context']) assert.equal(el(id).children.length,0,id);
     assert.equal(el('delta-summary').textContent,'');
     assert.equal(vm.runInContext('[rows.length, schema, baseline, lastInput, report, comparison, ephemeralToken].filter(Boolean).length',context),0);
   }
@@ -127,3 +127,23 @@ if (shared && !basic) {
     empty();
   });
 }
+
+test('input changes and result groups are filtered independently',async()=>{
+  const {load,el}=setup();
+  await load();
+  assert.match(el('delta-body').children[0].children[4].textContent,/核对数量/);
+  el('input-scope').value='输入相同';
+  el('input-scope').onchange();
+  assert.equal(el('delta-csv').disabled,true);
+  assert.equal(el('delta-body').children[0].children[0].colSpan,7);
+  el('input-scope').value='输入调整';
+  el('delta-query').value='x';
+  el('delta-query').oninput();
+  assert.equal(el('delta-csv').disabled,false);
+  el('delta-kind').value='改善';
+  el('delta-kind').onchange();
+  assert.equal(el('delta-csv').disabled,true);
+  el('end-review').onclick();
+  assert.equal(el('delta-query').value,'');
+  assert.equal(el('input-scope').value,'');
+});

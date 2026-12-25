@@ -322,4 +322,85 @@ class OperationsReviewTest {
       if (shift!=0) assertEquals(shift>0?"恶化":"改善",change.get("group"));
     }
   }
+@Test
+  void numericFormattingAndIdCaseAreNotMaterialChanges() {
+    var a = sample();
+    var b = sample();
+    var firstNumber = ((List<?>) service.schema().get("fields")).stream()
+        .map(f -> (Map<?, ?>) f)
+        .filter(f -> "NUMBER".equals(f.get("type"))).findFirst().orElseThrow();
+    var key = firstNumber.get("key").toString();
+    var row = first(b);
+    String raw = row.get(key).toString();
+    row.put(key, raw + (raw.contains(".") ? "0" : ".0"));
+    row.put("id", row.get("id").toString().toLowerCase(Locale.ROOT));
+    var result = ReviewDelta.review(service, new JsonMapper().writeValueAsString(
+        Map.of("baseline", a, "current", b)));
+    var items = (List<?>) result.get("changes");
+    assertEquals(1, items.size());
+    var item = (Map<?, ?>) items.getFirst();
+    assertEquals("输入相同", item.get("inputState"));
+    assertEquals(List.of(), item.get("inputChanges"));
+  }
+
+  /** 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
+  @Test
+  @SuppressWarnings("unchecked")
+  void changedBusinessFactsAreSeparateFromComputedMetrics() throws Exception {
+    var json = new JsonMapper();
+    var schema = (List<Map<String,Object>>)service.schema().get("fields");
+    int exercised = 0;
+    for (var data : businessCases().toList()) {
+      if (Boolean.TRUE.equals(data.get("error"))) continue;
+      var patch = (Map<String, Object>) data.get("patch");
+      if (patch == null || patch.isEmpty()) continue;
+      var a = sample();
+      var b = sample();
+      first(b).putAll(patch);
+      var result = ReviewDelta.review(service,json.writeValueAsString(
+          Map.of("baseline",a,"current",b)));
+      var item = (Map<?, ?>)((List<?>)result.get("changes")).getFirst();
+      var evidence = (List<Map<String,String>>)item.get("inputChanges");
+      var keys = new ArrayList<String>();
+      for (var field : schema) {
+        var key = field.get("key").toString();
+        if (!patch.containsKey(key) || "id".equals(key)) continue;
+        Object left = first(a).get(key);
+        Object right = first(b).get(key);
+        if ("NUMBER".equals(field.get("type"))) {
+          var difference = new BigDecimal(right.toString()).subtract(new BigDecimal(left.toString()));
+          if (difference.signum() == 0) continue;
+          var found = evidence.stream().filter(x -> x.get("key").equals(key)).findFirst().orElseThrow();
+          assertEquals(0, difference.compareTo(new BigDecimal(found.get("delta"))));
+        } else if (Objects.equals(left,right)) continue;
+        keys.add(key);
+      }
+      assertEquals(keys, evidence.stream().map(row -> row.get("key")).toList());
+      if (!keys.isEmpty()) {
+        assertEquals("输入调整", item.get("inputState"));
+        exercised++;
+      }
+    }
+    assertTrue(exercised > 0);
+  }
+
+  /** 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
+  @Test
+  void missingRecordsNeverProduceAnInputAdjustment() {
+    var first = sample();
+    var second = sample();
+    first(second).put("id", "OTHER-800");
+    var report = ReviewDelta.review(service,new JsonMapper().writeValueAsString(
+        Map.of("baseline",first,"current",second)));
+    var rows = (List<?>) report.get("changes");
+    assertEquals(2,rows.size());
+    var marks = new HashSet<>();
+    for (var obj : rows) {
+      var row = (Map<?,?>) obj;
+      assertEquals(List.of(),row.get("inputChanges"));
+      marks.add(row.get("inputState"));
+    }
+    assertEquals(Set.of("新增","缺失"),marks);
+  }
+
 }

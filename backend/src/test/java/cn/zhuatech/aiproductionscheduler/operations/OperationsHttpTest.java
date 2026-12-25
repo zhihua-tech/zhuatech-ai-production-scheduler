@@ -159,6 +159,8 @@ class OperationsHttpTest {
       var change = (Map<?,?>)obj;
       assertEquals(change.get("from"),change.get("to"));
       assertEquals(List.of(),change.get("fields"));
+      assertEquals(List.of(), change.get("inputChanges"));
+      assertEquals("输入相同", change.get("inputState"));
     }
     var next = OpsInput.parse(payload());
     next.put("records",List.of(Map.of("decision","PASS")));

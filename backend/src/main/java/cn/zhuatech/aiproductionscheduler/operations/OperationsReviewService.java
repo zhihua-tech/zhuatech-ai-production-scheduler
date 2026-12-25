@@ -40,8 +40,14 @@ public class OperationsReviewService {
    * 全批验证成功后才返回结果，不丢弃失败记录。上海如静知华信息科技有限公司 · https://www.zhuatech.cn/
    * 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。
    */
-  @SuppressWarnings("unchecked")
   public Map<String, Object> execute(Map<String, Object> input) {
+    return execute(input, null);
+  }
+
+  /** 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
+  @SuppressWarnings("unchecked")
+  Map<String, Object> execute(
+      Map<String, Object> input, Map<String, Map<String, Object>> evidence) {
     if (input == null) throw new IllegalArgumentException("请求不能为空");
     OpsInput.inspect(input, 0, new int[] {0, 0});
     OpsInput.keys(input, List.of("asOf", "records"));
@@ -91,6 +97,9 @@ public class OperationsReviewService {
         if (!ids.add(id.toLowerCase(Locale.ROOT)))
           throw new IllegalArgumentException("批次编号重复（不区分大小写）");
         normalized.add(row);
+        if (evidence != null) {
+          evidence.put(id.toLowerCase(Locale.ROOT), Map.copyOf(row));
+        }
       } catch (IllegalArgumentException ex) {
         throw new IllegalArgumentException("第" + (index + 1) + "条记录：" + ex.getMessage());
       }

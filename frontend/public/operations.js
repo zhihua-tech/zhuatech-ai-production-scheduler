@@ -84,6 +84,7 @@ function resetWorkspace(eraseCredentials = true) {
   schema = null;
   rows = [];
   page = 1;
+  $('delta-query').value = $('input-scope').value = '';
   baseline = null;
   invalidate();
   $('workspace').hidden = true;
@@ -107,7 +108,12 @@ const labels = { HOLD: '暂不满足', REVIEW: '需复核', PASS: '条件满足'
 
 function clearDelta(reset = false) {
   comparison = lastInput = null;
-  if (reset) baseline = null;
+  if (reset) {
+    baseline = null;
+    $('delta-query').value = '';
+    $('input-scope').value = '';
+  }
+  $('delta-context').textContent = '';
   $('delta-body').replaceChildren();
   $('delta-summary').textContent = '';
   $('delta-view').hidden = true;
@@ -118,25 +124,43 @@ function clearDelta(reset = false) {
 
 function matched() {
   const filter = $('delta-kind').value;
-  return comparison.changes.filter(r => !filter || r.group === filter);
+  const state = $('input-scope').value;
+  const query = $('delta-query').value.trim().toLowerCase();
+  return comparison.changes.filter(row =>
+    (!filter || row.group === filter) &&
+    (!state || row.inputState === state) &&
+    (!query || row.id.toLowerCase().includes(query))
+  );
 }
 
 function drawDelta() {
   if (!comparison) return;
   const items = matched();
+  const modified = comparison.changes.filter(row => row.inputState === '输入调整').length;
+  $('delta-context').textContent = '基线 ' + comparison.baselineDate + ' → 本期 ' +
+    comparison.currentDate + '　输入调整 ' + modified + ' 条。核算变化按结论和输出指标判断，不含录入项变化。';
   $('delta-summary').textContent = groups.map(g => g + ' ' + comparison.counts[g]).join('　') +
     '　当前显示 ' + items.length + ' 条';
   const body = $('delta-body');
   body.replaceChildren();
   for (const r of items) {
     const tr = document.createElement('tr');
-    const metrics = r.fields.map(v => v.label + '：' + (v.before || '—') + ' → ' +
-      (v.after || '—') + (v.delta ? '（差值 ' + v.delta + '）' : ''));
-    for (const value of [r.id,r.group,labels[r.from],labels[r.to],metrics.join('；') || '—',r.reason]) {
+    const describe = v => v.label + '：' + (v.before || '—') + ' → ' +
+      (v.after || '—') + (v.delta ? '（差值 ' + v.delta + '）' : '');
+    const metrics = r.fields.map(describe);
+    const input = r.inputChanges.length ? r.inputChanges.map(describe).join('；') : r.inputState;
+    for (const value of [r.id,r.group,labels[r.from],labels[r.to],input,metrics.join('；') || '—',r.reason]) {
       const td = document.createElement('td');
       td.textContent = value;
       tr.append(td);
     }
+    body.append(tr);
+  }
+  if (!items.length) {
+    const tr = document.createElement('tr');
+    const td = text('td', '没有匹配记录，请调整筛选条件。', 'empty-row');
+    td.colSpan = 7;
+    tr.append(td);
     body.append(tr);
   }
   $('delta-csv').disabled = !items.length;
@@ -162,18 +186,31 @@ $('compare-input').onclick = () => guarded(async () => {
   $('delta-summary').textContent = '';
   $('delta-view').hidden = true;
   comparison = await request('movement', {baseline, current:lastInput});
+  if (!comparison.changes.every(row => Array.isArray(row.inputChanges) && row.inputState)) {
+    comparison = null;
+    throw Error('两期对照缺少输入明细，请核对前后端版本。');
+  }
+  $('delta-query').value = '';
+  $('input-scope').value = '';
   $('delta-kind').value = '';
   drawDelta();
   status('已按记录编号核对两期结果，缺失行未按恢复处理。','success');
 });
 $('delta-kind').onchange = drawDelta;
+$('input-scope').onchange = drawDelta;
+$('delta-query').oninput = drawDelta;
 $('delta-csv').onclick = () => {
   if (!comparison || busy) return;
-  const rows = [['基线日期','本期日期','编号','变化','原结论','新结论','指标','原值','新值','差值','本期依据']];
+  const rows = [['基线日期','本期日期','编号','变化','原结论','新结论','录入变化','来源','字段','原值','新值','差值','本期依据']];
   for (const r of matched()) {
-    for (const v of r.fields.length ? r.fields : [{}]) {
+    const evidence = [
+      ...r.inputChanges.map(value => ['输入', value]),
+      ...r.fields.map(value => ['输出', value])
+    ];
+    if (!evidence.length) evidence.push(['结论', {}]);
+    for (const [source, v] of evidence) {
       rows.push([comparison.baselineDate,comparison.currentDate,r.id,r.group,labels[r.from],
-        labels[r.to],v.label,v.before,v.after,v.delta,r.reason]);
+        labels[r.to],r.inputState,source,v.label,v.before,v.after,v.delta,r.reason]);
     }
   }
   download(csvEncode(rows),'zhuatech-ai-production-scheduler-movement.csv','text/csv;charset=utf-8');

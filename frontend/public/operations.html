@@ -14,10 +14,13 @@
   </div>
   <p class="note" id="baseline-info">良率与换型损耗产能测算：核算后设为基线，再修改数据并重新核算。两期均按当前规则计算，不写入业务台账。</p>
   <div id="delta-view" hidden>
-    <div class="toolbar"><label>变化类型 <select id="delta-kind"><option value="">全部变化</option><option>恶化</option><option>新增</option><option>持续异常</option><option>本期缺失</option><option>改善</option><option>指标变化</option><option>未变化</option></select></label>
+    <div class="toolbar"><label>核算变化 <select id="delta-kind"><option value="">全部变化</option><option>恶化</option><option>新增</option><option>持续异常</option><option>本期缺失</option><option>改善</option><option>指标变化</option><option>未变化</option></select></label>
+    <label>录入变化 <select id="input-scope"><option value="">全部</option><option>输入调整</option><option>输入相同</option><option>新增</option><option>缺失</option></select></label>
+    <label>编号 <input type="search" id="delta-query" maxlength="80" placeholder="输入编号片段" autocomplete="off"></label>
     <button id="delta-csv" type="button">导出筛选明细 CSV</button></div>
+    <p id="delta-context" class="note"></p>
     <p id="delta-summary" role="status"></p>
-    <div style="overflow:auto;max-height:390px"><table><thead><tr><th>编号</th><th>变化</th><th>基线</th><th>本期</th><th>指标对照</th><th>本期依据</th></tr></thead><tbody id="delta-body"></tbody></table></div>
+    <div style="overflow:auto;max-height:390px"><table><thead><tr><th>编号</th><th>核算变化</th><th>基线</th><th>本期</th><th>录入对照</th><th>指标对照</th><th>本期依据</th></tr></thead><tbody id="delta-body"></tbody></table></div>
   </div>
 </section>
 

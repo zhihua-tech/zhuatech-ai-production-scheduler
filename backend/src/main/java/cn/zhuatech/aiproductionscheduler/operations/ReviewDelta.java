@@ -12,6 +12,34 @@ final class ReviewDelta {
 
   private ReviewDelta() {}
 
+  /** 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
+  private static List<Map<String, String>> changedInputs(
+      List<Map<String, Object>> contract,
+      Map<String, Object> prior,
+      Map<String, Object> current) {
+    if (prior == null || current == null) return List.of();
+    var changed = new ArrayList<Map<String, String>>();
+    for (var field : contract) {
+      String key = field.get("key").toString();
+      if ("ID".equals(field.get("type"))) continue;
+      Object original = prior.get(key);
+      Object latest = current.get(key);
+      if (Objects.equals(original, latest)) continue;
+      String left = original.toString();
+      String right = latest.toString();
+      String difference = "";
+      if (original instanceof BigDecimal old && latest instanceof BigDecimal now) {
+        if (old.compareTo(now) == 0) continue;
+        left = old.stripTrailingZeros().toPlainString();
+        right = now.stripTrailingZeros().toPlainString();
+        difference = now.subtract(old).stripTrailingZeros().toPlainString();
+      }
+      changed.add(Map.of("key", key, "label", field.get("label").toString(),
+          "before", left, "after", right, "delta", difference));
+    }
+    return changed;
+  }
+
   private static Map<String,Map<?,?>> index(Map<String,Object> result) {
     Map<String,Map<?,?>> rows = new TreeMap<>();
     for (Object item : (List<?>) result.get("results")) {
@@ -29,8 +57,11 @@ final class ReviewDelta {
     if (!(request.get("baseline") instanceof Map<?,?> a)
         || !(request.get("current") instanceof Map<?,?> b))
       throw new IllegalArgumentException("基线和本期须为完整批次");
-    var before = index(service.execute((Map<String,Object>)a));
-    var after = index(service.execute((Map<String,Object>)b));
+    var priorInputs = new HashMap<String, Map<String, Object>>();
+    var currentInputs = new HashMap<String, Map<String, Object>>();
+    var before = index(service.execute((Map<String,Object>)a, priorInputs));
+    var after = index(service.execute((Map<String,Object>)b, currentInputs));
+    var contract = (List<Map<String, Object>>) service.schema().get("fields");
     if (LocalDate.parse((String)b.get("asOf")).isBefore(LocalDate.parse((String)a.get("asOf"))))
       throw new IllegalArgumentException("本期核对日期不得早于基线");
     var ids = new TreeSet<>(before.keySet());
@@ -63,7 +94,10 @@ final class ReviewDelta {
           LEVEL.get(to)>LEVEL.get(from) ? "恶化" : LEVEL.get(to)<LEVEL.get(from) ? "改善" :
           !to.equals("PASS") ? "持续异常" : fields.isEmpty() ? "未变化" : "指标变化";
       summary.merge(group,1,Integer::sum);
-      changes.add(Map.of("id",(now==null?old:now).get("id"),"from",from,"to",to,
+      var inputs = changedInputs(contract, priorInputs.get(id), currentInputs.get(id));
+      String inputState = old == null ? "新增" : now == null ? "缺失"
+          : inputs.isEmpty() ? "输入相同" : "输入调整";
+      changes.add(Map.of("inputChanges", inputs, "inputState", inputState, "id",(now==null?old:now).get("id"),"from",from,"to",to,
           "group",group,"fields",fields,"reason",now==null?"本期未上报，需核实范围":now.get("reason")));
     }
     return Map.of("baselineDate",a.get("asOf"),"currentDate",b.get("asOf"),
