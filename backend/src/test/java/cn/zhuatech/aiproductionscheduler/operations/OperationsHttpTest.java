@@ -141,4 +141,46 @@ class OperationsHttpTest {
     assertEquals(400, r.statusCode());
     assertTrue(r.body().contains("重复"));
   }
+@Test
+  void authenticatedMovementRecomputesBothBatches() throws Exception {
+    var batch = OpsInput.parse(payload());
+    var pair = Map.of("baseline", batch, "current", batch);
+    String body = json.writeValueAsString(pair);
+    assertEquals(401, send("movement", body, null).statusCode());
+    var response = send("movement", body, auth());
+    assertEquals(200, response.statusCode(), response.body());
+    assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+    var data = (Map<?,?>)json.readValue(response.body(), Map.class).get("data");
+    var rows = (List<?>)batch.get("records");
+    var changes = (List<?>)data.get("changes");
+    assertEquals(rows.size(), changes.size());
+    assertEquals(false, data.get("automaticWrite"));
+    for (var obj : changes) {
+      var change = (Map<?,?>)obj;
+      assertEquals(change.get("from"),change.get("to"));
+      assertEquals(List.of(),change.get("fields"));
+    }
+    var next = OpsInput.parse(payload());
+    next.put("records",List.of(Map.of("decision","PASS")));
+    assertEquals(400,send("movement",json.writeValueAsString(Map.of("baseline",batch,"current",next)),auth()).statusCode());
+    next = OpsInput.parse(payload());
+    next.put("asOf","1900-01-01");
+    assertEquals(400,send("movement",json.writeValueAsString(Map.of("baseline",batch,"current",next)),auth()).statusCode());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void absentRecordsAreNotImprovements() throws Exception {
+    var batch = OpsInput.parse(payload());
+    var next = OpsInput.parse(payload());
+    var row = ((List<Map<String,Object>>)next.get("records")).getFirst();
+    row.put("id","NEW-999");
+    next.put("records",List.of(row));
+    var result = ReviewDelta.review(service,json.writeValueAsString(Map.of("baseline",batch,"current",next)));
+    var counts = (Map<?,?>)result.get("counts");
+    assertEquals(1,counts.get("新增"));
+    assertEquals(((List<?>)batch.get("records")).size(),counts.get("本期缺失"));
+    assertEquals(0,counts.get("改善"));
+  }
+
 }

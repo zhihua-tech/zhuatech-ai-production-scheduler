@@ -6,5 +6,20 @@
 <div id="status" role="status" aria-live="polite">请先加载工作台。结果为只读业务核算，不代表审批通过或已经执行。</div>
 <section id="workspace" class="panel" hidden><div class="toolbar"><h2>输入数据</h2><label>核对日期 <input id="as-of" type="date" required></label><button id="sample" type="button">载入虚构样例</button><button id="add" type="button">新增记录</button></div><p class="note">所有字段必填；数值按文本精确传递，金额口径统一为人民币元，非金额单位见字段说明。页面最多100条，后端接口最多500条。</p><div class="table-scroll"><table><thead id="input-head"></thead><tbody id="input-body"></tbody></table></div><div class="actionbar"><button id="evaluate" class="primary">执行核算</button><button id="clear">清空数据</button><span>任何一条输入无效将拒绝全批；不会略过错误记录，也不会写入业务库。</span></div></section>
 <details class="panel"><summary>核算口径与使用边界</summary><div id="notes" class="rules">本页不自动审批、过账、付款、签名、销毁资料或控制设备；不能代替原业务流程中的权限和事务校验。</div></details>
+<section class="panel" id="movement" hidden>
+  <div class="toolbar"><h2>两期差异复核</h2>
+    <button type="button" id="pin-input">设为基线</button>
+    <button type="button" id="compare-input">对照两期</button>
+    <button type="button" id="unpin-input">清除基线</button>
+  </div>
+  <p class="note" id="baseline-info">良率与换型损耗产能测算：核算后设为基线，再修改数据并重新核算。两期均按当前规则计算，不写入业务台账。</p>
+  <div id="delta-view" hidden>
+    <div class="toolbar"><label>变化类型 <select id="delta-kind"><option value="">全部变化</option><option>恶化</option><option>新增</option><option>持续异常</option><option>本期缺失</option><option>改善</option><option>指标变化</option><option>未变化</option></select></label>
+    <button id="delta-csv" type="button">导出筛选明细 CSV</button></div>
+    <p id="delta-summary" role="status"></p>
+    <div style="overflow:auto;max-height:390px"><table><thead><tr><th>编号</th><th>变化</th><th>基线</th><th>本期</th><th>指标对照</th><th>本期依据</th></tr></thead><tbody id="delta-body"></tbody></table></div>
+  </div>
+</section>
+
 <section id="report" class="panel" hidden><div class="toolbar"><h2>核算结果</h2><button id="export-csv">导出 CSV</button><button id="export-json">导出完整 JSON</button></div><div id="metrics" class="metrics"></div><p class="note">“条件满足”仅表示满足本核算器的输入规则，不是业务执行授权。请按返回的核对依据进入原业务流程。</p><div class="table-scroll"><table><thead id="result-head"></thead><tbody id="result-body"></tbody></table></div><div class="pager"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></section>
 <footer>上海如静知华信息科技有限公司 · <a href="https://www.zhuatech.cn/" target="_blank" rel="noopener">知华科技官网</a></footer></main></body></html>

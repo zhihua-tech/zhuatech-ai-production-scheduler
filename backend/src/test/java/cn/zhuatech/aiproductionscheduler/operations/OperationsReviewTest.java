@@ -299,4 +299,27 @@ class OperationsReviewTest {
     var r = sample();
     assertEquals(service.execute(r), service.request(new JsonMapper().writeValueAsString(r)));
   }
+
+  /** 以项目真实反例对照，不把编号大小写变更误判为新增或消失。 */
+  @Test
+  @SuppressWarnings("unchecked")
+  void reviewBusinessTransitions() throws Exception {
+    var json = new JsonMapper();
+    var original = sample();
+    for (var example : businessCases().filter(e -> !Boolean.TRUE.equals(e.get("error"))).toList()) {
+      var other = sample();
+      first(other).putAll((Map<String,Object>)example.get("patch"));
+      first(other).put("id", first(original).get("id").toString().toLowerCase(Locale.ROOT));
+      var review = ReviewDelta.review(service,json.writeValueAsString(Map.of("baseline",original,"current",other)));
+      var changes = (List<?>) review.get("changes");
+      assertEquals(1,changes.size());
+      var change = (Map<?,?>)changes.getFirst();
+      String to = output(other).get("decision").toString();
+      assertEquals(to,change.get("to"));
+      assertEquals(output(original).get("decision"),change.get("from"));
+      var rank = List.of("PASS","REVIEW","HOLD");
+      int shift = rank.indexOf(to) - rank.indexOf(change.get("from"));
+      if (shift!=0) assertEquals(shift>0?"恶化":"改善",change.get("group"));
+    }
+  }
 }

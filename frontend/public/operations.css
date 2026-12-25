@@ -3,3 +3,5 @@
 
 /* Structured input grid: keyboard-friendly fields, no decorative dashboard. */
 #workspace .table-scroll{max-height:480px}#input-head th{min-width:145px}#input-body input,#input-body select{min-width:115px;width:100%;padding:7px;font:inherit;background:#fff}#input-body input[type=date]{min-width:145px}#input-body button{padding:6px 9px}#result-body td:last-child{min-width:280px;max-width:460px;line-height:1.65}.toolbar label{display:flex;align-items:center;gap:8px}.auth button{align-self:end}
+
+#movement .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#movement table{min-width:760px}#movement td{white-space:normal;overflow-wrap:anywhere;line-height:1.65}#movement td:nth-child(5){min-width:235px;max-width:380px}#movement p{line-height:1.75}#movement select{padding:7px;border:1px solid #b8c5d6;background:white}#movement [hidden]{display:none!important}

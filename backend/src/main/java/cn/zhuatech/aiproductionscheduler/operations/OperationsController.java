@@ -60,4 +60,26 @@ public class OperationsController {
           .body(Map.of("success", false, "message", ex.getMessage()));
     }
   }
+
+  /** 按业务编号对照前后批次，不持久化原始输入。 */
+  @PostMapping("/movement")
+  public ResponseEntity<?> movement(@RequestBody String raw, Authentication principal) {
+    authorize(principal);
+    try {
+      return ResponseEntity.ok()
+          .cacheControl(CacheControl.noStore())
+          .body(
+              Map.of(
+                  "success",
+                  true,
+                  "message",
+                  "两期对照完成；未变更业务记录",
+                  "data",
+                  OpsInput.safe(ReviewDelta.review(service, raw))));
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest()
+          .cacheControl(CacheControl.noStore())
+          .body(Map.of("success", false, "message", ex.getMessage()));
+    }
+  }
 }
