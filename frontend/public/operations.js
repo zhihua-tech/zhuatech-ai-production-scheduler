@@ -1,5 +1,6 @@
 /* 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/
  * 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
+import {wireBatch} from './ledger-import.js';
 import {buildPayload,csvEncode,paginate,localDate,basicHeader,display,decisionLabels} from './operations-utils.js';
 const optionLabels={YES:'是',NO:'否',VERIFIED:'已核验',PENDING:'待处理',VALID:'有效',INVALID:'无效',LOW:'一般',MEDIUM:'中等',HIGH:'高',APPROVED:'已批准',PUBLIC:'公开',INTERNAL:'内部',CONFIDENTIAL:'机密',NORMAL:'正常',ALARM:'告警'};
 const $=id=>document.getElementById(id);let schema=null,rows=[],report=null,page=1,busy=false,controller=null,ephemeralToken='';$('as-of').value=localDate();
@@ -58,7 +59,7 @@ function drawInputs(){if(!schema)return;const head=document.createElement('tr');
 function renderReport(){if(!report)return;$('movement').hidden=false;$('report').hidden=false;$('metrics').replaceChildren();for(const [k,label]of [['recordCount','总记录'],['holdCount','暂不满足'],['reviewCount','需复核'],['passCount','条件满足']]){const e=text('span',label);e.append(text('b',report[k]));$('metrics').append(e);}const h=document.createElement('tr');for(const label of ['编号','核算建议',...schema.columns.map(c=>c.label),'核对依据'])h.append(text('th',label));$('result-head').replaceChildren(h);const shown=paginate(report.results,page);page=shown.page;$('result-body').replaceChildren();for(const row of shown.rows){const tr=document.createElement('tr');tr.append(text('td',row.id),text('td',decisionLabels[row.decision]||row.decision,row.decision==='HOLD'?'invalid':row.decision==='REVIEW'?'warning':''));for(const c of schema.columns)tr.append(text('td',row[c.key]));tr.append(text('td',row.reason));$('result-body').append(tr);}$('page').textContent=shown.page+' / '+shown.pages;$('prev').disabled=shown.page===1;$('next').disabled=shown.page===shown.pages;}
 /** 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
 function download(content,name,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-$('auth-form').onsubmit=event=>{event.preventDefault();guarded(async()=>{resetWorkspace(false); schema=await request('schema');$('workspace').hidden=false;$('notes').replaceChildren(text('p',schema.description),text('p',schema.notes),text('p','字段范围和全部业务参数见本项目 docs/OPERATIONS-REVIEW.md；本页不会保存业务记录。'));rows=schema.sample.records.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,String(v)])));drawInputs();status('工作台已加载。当前为虚构样例，请按真实业务数据填写后核算。','success');});};
+$('auth-form').onsubmit=event=>{event.preventDefault();guarded(async()=>{resetWorkspace(false); schema=await request('schema');importDesk.columns();$('workspace').hidden=false;$('notes').replaceChildren(text('p',schema.description),text('p',schema.notes),text('p','字段范围和全部业务参数见本项目 docs/OPERATIONS-REVIEW.md；本页不会保存业务记录。'));rows=schema.sample.records.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,String(v)])));drawInputs();status('工作台已加载。当前为虚构样例，请按真实业务数据填写后核算。','success');});};
 $('sample').onclick=()=>{if(!schema||busy)return;invalidate();rows=schema.sample.records.map(r=>({...r}));drawInputs();status('虚构样例已载入，尚未核算。');};
 $('add').onclick=()=>{if(!schema||busy||rows.length>=100)return;invalidate();const row=Object.fromEntries(schema.fields.map(f=>[f.key,f.type==='ENUM'?f.options[0]:'']));row.id='ITEM-'+crypto.randomUUID().slice(0,8);rows.push(row);drawInputs();};
 $('clear').onclick=()=>{if(busy)return;clearDelta(true);invalidate();rows=[];drawInputs();status('数据已清空。');};
@@ -76,6 +77,7 @@ $('export-csv').onclick=()=>{if(!report)return;const keys=['id','decision',...sc
 /* 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/
  * 商业授权或定制开发请微信添加微信号zhuatech或zhuatech2进行咨询。 */
 function resetWorkspace(eraseCredentials = true) {
+  importDesk.discard();
   controller?.abort(new DOMException('workspace-ended','AbortError'));
   ephemeralToken = '';
   if (eraseCredentials) {
@@ -215,3 +217,9 @@ $('delta-csv').onclick = () => {
   }
   download(csvEncode(rows),'zhuatech-ai-production-scheduler-movement.csv','text/csv;charset=utf-8');
 };
+
+const importDesk=wireBatch({
+  state:()=>({schema,rows,date:$('as-of').value,busy}),
+  apply:next=>{invalidate();rows=next;drawInputs();$('add').disabled=rows.length>=100;},
+  notify:status,download,guard:guarded
+});
