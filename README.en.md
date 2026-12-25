@@ -1,5 +1,15 @@
 [简体中文](README.md) | **English**
 
+## Shift scheduling, frozen operations and releases
+
+Back up MySQL first. An existing installation may apply [V2__plan_run.sql](backend/src/main/resources/db/manual/V2__plan_run.sql) before upgrading. Verify uk_plan_previous on existing tables. This script creates a missing table only. No existing demand, stop or external message is converted to a release.
+
+Under Finite Capacity Scheduling, enter each machine's start and end, family and changeover. Add stops. Import demand numbers and due dates or enter jobs; verify material-ready time, product family, processing minutes and eligible machine codes. Use a single immediate predecessor per order. Work, including setup, must fit one continuous slot. A machine has one window up to 31 days. All times are Shanghai local to the minute.
+
+Trial runs use deterministic priority or due-date heuristics, not an optimality guarantee. Inspect skipped jobs and loads. Freeze a row or freeze through a timestamp; the UI includes prerequisites. Re-run and compare with a loaded baseline. Only an administrator can issue, with no unassigned orders and explicit late acknowledgement. Previous versions are immutable, not silently replaced. If another planner publishes first, inspect the new version and re-apply edits before retrying. Opening a version replaces unsaved inputs. CSV includes all jobs regardless of list filters.
+
+API: POST /api/domain/plans/preview, GET /api/domain/plans?page=1 (20 per page), GET /api/domain/plans/{id}, POST /api/domain/plans. See ShiftPlannerTests. Each release saves the scenario, recomputed sequence, author and reason in the local system only. It does not dispatch to an external MES or change the demand pool. It models one site, shared plan sequence and no job splitting. Optional sample accounts are for isolated development only.
+
 ## AI-PRODUCTION-SCHEDULER · Period-to-period exception review
 
 **Shared workstations:** Select **结束本次核算** to clear inputs, baseline, results and credentials from this tab. This does not log out of the main application. Access denial also clears the workspace. Remove any downloaded files separately.

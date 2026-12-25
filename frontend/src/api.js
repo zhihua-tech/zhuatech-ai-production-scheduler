@@ -1,8 +1,8 @@
 /* Copyright 2026 上海如静知华信息科技有限公司 · https://www.zhuatech.cn/ */
 let auth = ''
-export function setCredentials(username,password){auth='Basic '+btoa(`${username}:${password}`)}
+export function setCredentials(username,password){auth=!username||!password?'':'Basic '+btoa(`${username}:${password}`)}
 export async function request(path,options={}){
-  const response=await fetch(path,{...options,headers:{'Content-Type':'application/json','Authorization':auth,...options.headers}})
+  const response=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',...options,headers:{'Content-Type':'application/json','Authorization':auth,...options.headers}})
   const body=await response.json().catch(()=>({message:'服务响应异常'}))
   if(!response.ok||body.success===false)throw new Error(body.message||`请求失败 ${response.status}`)
   return body.data
